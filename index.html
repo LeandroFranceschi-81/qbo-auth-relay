@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuickBooks sign-in</title>
+<style>
+  body { font-family: "Segoe UI", Arial, sans-serif; background: #f5f5f5; color: #222; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+  .box { background: #fff; padding: 28px 36px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.15); max-width: 560px; line-height: 1.5; }
+  h1 { font-size: 1.3em; margin: 0 0 .5em; }
+  code { background: #eee; padding: 1px 5px; border-radius: 3px; }
+  button { font: inherit; padding: 8px 16px; margin-top: 12px; cursor: pointer; }
+  .muted { color: #666; font-size: .9em; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1 id="title">Finishing the QuickBooks sign-in…</h1>
+  <p id="message">Handing the sign-in back to the connector running on this computer.</p>
+  <p id="help" class="muted" hidden>
+    If this page is still open after a few seconds, the connector on this computer is not listening.
+    Go back to the window where you ran <code>npm run auth</code>, start it again, and sign in once more.
+    <br><button id="retry" type="button">Try again</button>
+  </p>
+</div>
+<script>
+  // Redirect relay for a QuickBooks MCP connector that runs on the user's own computer.
+  //
+  // Intuit requires an HTTPS redirect address for production apps and does not accept
+  // http://localhost. Intuit therefore sends the browser here, and this page sends it
+  // straight on to the connector listening on THIS computer:
+  //
+  //     http://localhost:8000/callback
+  //
+  // The target is fixed. Only the four parameters Intuit defines (code, state, realmId,
+  // error) are passed on, re-encoded. Nothing is stored, logged, or sent anywhere else:
+  // there is no server behind this page, no cookie, no script or image from any other
+  // site (see the Content-Security-Policy above). The authorization code is single-use,
+  // expires within minutes, and cannot be exchanged for tokens without the app's secret,
+  // which never leaves the computer that started the sign-in. The connector also refuses
+  // any reply whose "state" value is not the one it issued for this sign-in.
+  (function () {
+    "use strict";
+    var TARGET = "http://localhost:8000/callback";
+    var ALLOWED = ["code", "state", "realmId", "error"];
+
+    var incoming = new URLSearchParams(window.location.search);
+    var outgoing = new URLSearchParams();
+    for (var i = 0; i < ALLOWED.length; i++) {
+      var v = incoming.get(ALLOWED[i]);
+      if (v !== null && v.length > 0 && v.length <= 2048) outgoing.set(ALLOWED[i], v);
+    }
+
+    var title = document.getElementById("title");
+    var message = document.getElementById("message");
+    var help = document.getElementById("help");
+
+    if (!outgoing.has("code") && !outgoing.has("error")) {
+      title.textContent = "Nothing to hand over";
+      message.textContent = "This page only finishes a QuickBooks sign-in that was started from the connector on your computer. You can close it.";
+      return;
+    }
+
+    var destination = TARGET + "?" + outgoing.toString();
+    function go() { window.location.replace(destination); }
+    document.getElementById("retry").addEventListener("click", go);
+    setTimeout(function () { help.hidden = false; }, 4000);
+    go();
+  })();
+</script>
+</body>
+</html>
